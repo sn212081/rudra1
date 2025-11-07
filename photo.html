@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>People Image Manager</title>
+  <style>
+    :root{--bg:#f5f7fb;--card:#ffffff;--muted:#6b7280;--primary:#0ea5a4;--danger:#ef4444}
+    *{box-sizing:border-box}
+    body{font-family:Inter,ui-sans-serif,system-ui,Arial,Helvetica,sans-serif;margin:0;background:var(--bg);color:#111}
+    .container{max-width:1000px;margin:28px auto;padding:18px}
+    header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+    h1{margin:0;font-size:20px}
+    .controls{display:flex;gap:8px;align-items:center}
+    button, .file-label{background:var(--primary);color:#fff;border:0;padding:8px 10px;border-radius:8px;cursor:pointer}
+    .file-label{display:inline-block}
+    .btn-ghost{background:#fff;border:1px solid #e6e9ee;color:#111}
+    .btn-danger{background:var(--danger)}
+    .card{background:var(--card);padding:14px;border-radius:12px;box-shadow:0 6px 18px rgba(12,16,22,0.06);margin-top:16px}
+    form{display:grid;grid-template-columns:1fr 300px;gap:12px;align-items:start}
+    .left{display:grid;gap:10px}
+    label{font-size:13px;color:var(--muted)}
+    input[type=text]{padding:10px;border-radius:8px;border:1px solid #e6e9ee;width:100%}
+    .drop{border:2px dashed #dbe3ec;padding:12px;border-radius:8px;text-align:center;color:var(--muted);min-height:120px;display:flex;align-items:center;justify-content:center}
+    .thumbs{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+    .thumb{width:88px;height:88px;border-radius:8px;overflow:hidden;border:1px solid #eee;position:relative}
+    .thumb img{width:100%;height:100%;object-fit:cover}
+    .thumb .remove{position:absolute;top:4px;right:4px;background:rgba(255,255,255,0.9);border-radius:6px;padding:2px 6px;font-size:12px;cursor:pointer}
+    .people-list{display:grid;gap:12px;margin-top:14px}
+    .person{display:flex;gap:12px;align-items:flex-start;padding:12px;border-radius:10px;border:1px solid #eef2f6}
+    .person .avatar{width:84px;height:84px;border-radius:8px;background:#f3f4f6;display:flex;align-items:center;justify-content:center;overflow:hidden}
+    .meta{flex:1}
+    .meta h3{margin:0 0 6px 0}
+    .meta p{margin:0;color:var(--muted);font-size:13px}
+    .person .actions{display:flex;gap:8px}
+    footer{margin-top:18px;color:var(--muted);font-size:13px}
+    @media (max-width:900px){form{grid-template-columns:1fr} .controls{flex-wrap:wrap}}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>People Image Manager</h1>
+      <div class="controls">
+        <button id="downloadAll">Download All (ZIP)</button>
+        <label class="file-label btn-ghost" title="Import JSON">
+          <input id="importJsonFile" type="file" accept="application/json" style="display:none" />
+          Import JSON
+        </label>
+        <button id="clearAll" class="btn-danger">Clear All</button>
+      </div>
+    </header>
+
+    <section class="card">
+      <form id="addForm">
+        <div class="left">
+          <div>
+            <label for="personName">Person name</label>
+            <input id="personName" type="text" placeholder="e.g. John Doe" required />
+          </div>
+
+          <div>
+            <label>Images</label>
+            <div id="dropzone" class="drop">Drag & drop images here or <input id="fileInput" type="file" accept="image/*" multiple style="display:none" /><button type="button" id="chooseFiles" class="btn-ghost" style="margin-left:8px">Choose files</button></div>
+            <div id="thumbs" class="thumbs" aria-live="polite"></div>
+          </div>
+
+          <div style="display:flex;gap:8px;margin-top:6px">
+            <button type="submit">Save Person</button>
+            <button type="button" id="resetForm" class="btn-ghost">Reset</button>
+          </div>
+        </div>
+
+        <div>
+          <div style="display:flex;align-items:center;justify-content:space-between">
+            <div>
+              <label style="font-weight:600">Preview / Help</label>
+              <p style="margin:4px 0 0;color:var(--muted);font-size:13px">Saved data is stored in your browser's <strong>localStorage</strong>. Use "Download" to export zips with images and metadata.</p>
+            </div>
+            <div style="text-align:right;color:var(--muted);font-size:12px">Local demo — no server</div>
+          </div>
+
+          <div style="margin-top:12px;border-radius:8px;border:1px dashed #e6eef6;padding:10px;background:#fbfeff">
+            <strong>Tip:</strong>
+            <ul style="margin:6px 0 0 18px;color:var(--muted)">
+              <li>Pick many images at once</li>
+              <li>Download a person's ZIP (images + metadata)</li>
+              <li>Import JSON containing people (images must be data-URLs)</li>
+            </ul>
+          </div>
+        </div>
+      </form>
+    </section>
+
+    <section id="peopleSection" class="card" style="margin-top:12px">
+      <h2 style="margin:0 0 8px 0">Saved people <span id="count" style="color:var(--muted)"></span></h2>
+      <div id="peopleList" class="people-list"></div>
+      <div id="noPeople" style="display:none;color:var(--muted);padding:12px">No people saved yet.</div>
+    </section>
+
+    <footer>
+      This is a client-side web app. Images are saved as data-URLs in localStorage (space is limited). For multi-device storage you'd need a backend — I can add one if you want.
+    </footer>
+  </div>
+
+  <!-- JSZip CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.7.1/jszip.min.js"></script>
+  <script>
+    // People Image Manager - Pure HTML/CSS/JS
+    (function(){
+      const LS_KEY = 'people-db:v1';
+      let people = [];
+      let pickedImages = []; // {name, dataUrl}
+
+      // elements
+      const personName = document.getElementById('personName');
+      const fileInput = document.getElementById('fileInput');
+      const chooseFiles = document.getElementById('chooseFiles');
+      const dropzone = document.getElementById('dropzone');
+      const thumbs = document.getElementById('thumbs');
+      const addForm = document.getElementById('addForm');
+      const peopleList = document.getElementById('peopleList');
+      const countEl = document.getElementById('count');
+      const noPeople = document.getElementById('noPeople');
+      const downloadAllBtn = document.getElementById('downloadAll');
+      const importJsonFile = document.getElementById('importJsonFile');
+      const clearAllBtn = document.getElementById('clearAll');
+      const resetFormBtn = document.getElementById('resetForm');
+
+      // load
+      function load(){
+        try{ people = JSON.parse(localStorage.getItem(LS_KEY)) || []; }catch(e){ people = []; }
+        renderPeople();
+      }
+
+      function save(){
+        try{ localStorage.setItem(LS_KEY, JSON.stringify(people)); }catch(e){ alert('Failed to save: ' + e.message); }
+      }
+
+      // helpers
+      function dataURLFromFile(file){
+        return new Promise((res, rej)=>{
+          const r = new FileReader(); r.onload = ()=>res({name: file.name, dataUrl: r.result}); r.onerror = rej; r.readAsDataURL(file);
+        })
+      }
+
+      function renderThumbs(){
+        thumbs.innerHTML = '';
+        pickedImages.forEach((img, i)=>{
+          const d = document.createElement('div'); d.className='thumb';
+          const im = document.createElement('img'); im.src = img.dataUrl; im.alt = img.name;
+          const rem = document.createElement('div'); rem.className='remove'; rem.textContent='✕'; rem.title='Remove';
+          rem.onclick = ()=>{ pickedImages.splice(i,1); renderThumbs(); };
+          d.appendChild(im); d.appendChild(rem); thumbs.appendChild(d);
+        });
+      }
+
+      function renderPeople(){
+        peopleList.innerHTML = '';
+        countEl.textContent = people.length ? `(${people.length})` : '';
+        if(!people.length){ noPeople.style.display='block'; return; } else noPeople.style.display='none';
+
+        people.forEach((p, idx)=>{
+          const el = document.createElement('div'); el.className='person';
+          const avatar = document.createElement('div'); avatar.className='avatar';
+          if(p.images && p.images[0]){ const img = document.createElement('img'); img.src = p.images[0].dataUrl; avatar.appendChild(img);} else { avatar.textContent='No image'; }
+
+          const meta = document.createElement('div'); meta.className='meta';
+          const h3 = document.createElement('h3'); h3.textContent = p.name;
+          const psmall = document.createElement('p'); psmall.textContent = `${p.images? p.images.length : 0} image(s)`;
+          meta.appendChild(h3); meta.appendChild(psmall);
+
+          const actions = document.createElement('div'); actions.className='actions';
+          const dl = document.createElement('button'); dl.textContent='Download'; dl.onclick = ()=>downloadPersonZip(p);
+          const copy = document.createElement('button'); copy.textContent='Copy JSON'; copy.className='btn-ghost'; copy.onclick = ()=>{ navigator.clipboard?.writeText(JSON.stringify(p)) || alert('Copied'); };
+          const del = document.createElement('button'); del.textContent='Delete'; del.className='btn-ghost'; del.onclick = ()=>{ if(confirm('Delete this person?')){ people.splice(idx,1); save(); renderPeople(); } };
+
+          actions.appendChild(dl); actions.appendChild(copy); actions.appendChild(del);
+          el.appendChild(avatar); el.appendChild(meta); el.appendChild(actions);
+          peopleList.appendChild(el);
+        });
+      }
+
+      // events
+      chooseFiles.addEventListener('click', ()=>fileInput.click());
+      fileInput.addEventListener('change', async (e)=>{
+        const arr = Array.from(e.target.files||[]);
+        for(const f of arr){ try{ const d = await dataURLFromFile(f); pickedImages.push(d); }catch(err){} }
+        renderThumbs(); fileInput.value='';
+      });
+
+      // drag/drop
+      dropzone.addEventListener('dragover', (e)=>{ e.preventDefault(); dropzone.style.borderColor='#a0c4ff'; });
+      dropzone.addEventListener('dragleave', ()=>{ dropzone.style.borderColor=''; });
+      dropzone.addEventListener('drop', async (e)=>{
+        e.preventDefault(); dropzone.style.borderColor=''; const files = Array.from(e.dataTransfer.files||[]).filter(f=>f.type.startsWith('image/'));
+        for(const f of files){ try{ const d = await dataURLFromFile(f); pickedImages.push(d);}catch(err){} }
+        renderThumbs();
+      });
+
+      addForm.addEventListener('submit', (e)=>{
+        e.preventDefault();
+        const name = personName.value.trim(); if(!name) return alert('Enter a name');
+        const id = Date.now().toString(36) + Math.random().toString(36).slice(2,8);
+        const newPerson = { id, name, images: pickedImages.slice() };
+        people.unshift(newPerson); pickedImages = []; personName.value=''; renderThumbs(); save(); renderPeople();
+      });
+
+      resetFormBtn.addEventListener('click', ()=>{ pickedImages=[]; personName.value=''; renderThumbs(); });
+
+      clearAllBtn.addEventListener('click', ()=>{ if(confirm('Clear all saved people?')){ people=[]; save(); renderPeople(); } });
+
+      importJsonFile.addEventListener('change', (e)=>{
+        const f = e.target.files[0]; if(!f) return; const r = new FileReader(); r.onload = ()=>{
+          try{ const parsed = JSON.parse(r.result); if(!Array.isArray(parsed)) throw new Error('Expected array'); people = parsed.concat(people); save(); renderPeople(); alert('Imported JSON (images must be data-URLs)'); }catch(err){ alert('Failed to import: ' + err.message); } }
+        r.readAsText(f); importJsonFile.value='';
+      });
+
+      // zipping functions
+      function addImageToZip(folder, img, filename){
+        // img.dataUrl -> base64
+        const m = img.dataUrl.match(/^data:(.+);base64,(.*)$/);
+        if(!m) return;
+        const base64 = m[2];
+        folder.file(filename, base64, {base64:true});
+      }
+
+      async function downloadPersonZip(person){
+        if(!window.JSZip) return alert('JSZip is required');
+        const zip = new JSZip();
+        const meta = { id: person.id, name: person.name, imageCount: person.images.length, exportedAt: new Date().toISOString() };
+        zip.file('metadata.json', JSON.stringify(meta, null, 2));
+        person.images.forEach((img, i)=>{
+          const fname = `${i+1}_${sanitizeFilename(img.name||('image'+(i+1)) )}`;
+          addImageToZip(zip, img, fname);
+        });
+        const blob = await zip.generateAsync({type:'blob'});
+        const url = URL.createObjectURL(blob);
+        downloadBlobUrl(url, `${sanitizeFilename(person.name)}_${person.id}.zip`);
+        URL.revokeObjectURL(url);
+      }
+
+      async function downloadAllZip(){
+        if(!people.length) return alert('No people to download');
+        if(!window.JSZip) return alert('JSZip is required');
+        const zip = new JSZip();
+        zip.file('export-metadata.json', JSON.stringify({ exportedAt: new Date().toISOString(), count: people.length }, null, 2));
+        people.forEach((person)=>{
+          const folder = zip.folder(`${sanitizeFilename(person.name)}_${person.id}`);
+          folder.file('metadata.json', JSON.stringify({ id: person.id, name: person.name, imageCount: person.images.length }, null, 2));
+          person.images.forEach((img, i)=>{
+            const fname = `${i+1}_${sanitizeFilename(img.name||('image'+(i+1)) )}`;
+            const m = img.dataUrl.match(/^data:(.+);base64,(.*)$/);
+            if(!m) return;
+            folder.file(fname, m[2], {base64:true});
+          });
+        });
+        const blob = await zip.generateAsync({type:'blob'});
+        const url = URL.createObjectURL(blob);
+        downloadBlobUrl(url, `people_export_${new Date().toISOString().replace(/[:.]/g,'-')}.zip`);
+        URL.revokeObjectURL(url);
+      }
+
+      function sanitizeFilename(name){ return (name||'file').replace(/[^a-z0-9_.-]/gi,'_'); }
+      function downloadBlobUrl(url, filename){ const a = document.createElement('a'); a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove(); }
+
+      downloadAllBtn.addEventListener('click', downloadAllZip);
+
+      // init
+      load();
+    })();
+  </script>
+</body>
+</html>
